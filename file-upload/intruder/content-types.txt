@@ -1,0 +1,39 @@
+image/jpeg
+image/jpg
+image/png
+image/gif
+image/bmp
+image/webp
+image/svg+xml
+image/x-icon
+image/tiff
+application/pdf
+text/plain
+text/html
+text/xml
+application/xml
+text/csv
+application/json
+application/octet-stream
+application/zip
+application/x-php
+application/x-httpd-php
+application/x-httpd-php-source
+text/x-php
+application/x-asp
+application/x-jsp
+application/javascript
+text/javascript
+application/x-sh
+application/x-msdownload
+application/x-executable
+application/vnd.openxmlformats-officedocument.wordprocessingml.document
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+application/msword
+application/vnd.ms-excel
+multipart/form-data
+image/jpeg; charset=utf-8
+IMAGE/JPEG
+image/jpeg, application/x-php
+image/png;.php
+ image/jpeg

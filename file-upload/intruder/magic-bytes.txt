@@ -1,0 +1,15 @@
+GIF89a;
+GIF87a;
+GIF89a
+%PDF-1.4
+%PDF-1.7
+BM
+II*
+MM*
+PK
+<?xml version="1.0"?>
+<svg
+RIFF
+\x89PNG\r\n\x1a\n
+\xFF\xD8\xFF\xE0
+\xFF\xD8\xFF\xDB

