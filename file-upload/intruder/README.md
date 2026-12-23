@@ -10,6 +10,7 @@ Use only on authorised targets. Every payload here is a harmless proof of concep
 | `filenames.txt` | whole filename (`filename="§test.php§"`) | Extensions + double extension, null byte, `;`, trailing space/dot, `::$DATA` |
 | `double-extensions.txt` | whole filename | Every risky ext × 14 allowed exts, both orders: `test.jpg.php` (valid.invalid) and `test.php.jpg` (invalid.valid) |
 | `case-variants.txt` | whole filename | Every upper/lower permutation of 25 risky extensions (`.PhP`, `.AsPx`, …) |
+| `separator-bypass-all.txt` | whole filename | All separator tricks in one list: `;.` `:.` `%3b` `%3a`, null byte, `#`, `?`, slashes, control and Unicode characters, NTFS streams, reversed order, stacked separators, duplicate `filename=`. Run once as-is, then again with *Payload processing → Decode → URL-decode* so `%00`, `%0a`, `%ef%bc%9b` etc. are sent as real bytes |
 | `server-parsing-tricks.txt` | filename / GET path | IIS `file.asp;file.jpg`, IIS dir `test.asp/`, NTFS `::$DATA`, null byte, Apache multi-ext, Tomcat; plus Nginx/IIS `test.jpg/x.php` access paths (replace `UPLOAD_DIR`) |
 | `source-review-grep.txt` | – | Upload-related function names for code review (PHP, Java, .NET, Node, Python, C) |
 | `content-types.txt` | `Content-Type: §image/jpeg§` (part header) | MIME check bypass |
