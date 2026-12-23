@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Blocks every network request: files cannot leave this page -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'">
+<title>Red to orange highlights</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:1000px;margin:0 auto;padding:24px 16px;color:#1c2430;background:#f6f7f9}
+h1{font-size:24px;margin:0 0 4px}
+#drop{display:block;border:2px dashed #8a94a3;border-radius:8px;background:#fff;padding:32px 16px;text-align:center;margin:16px 0}
+#drop.over{border-color:#b35c00;background:#fff6ea}
+.row{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+button{font:inherit;padding:10px 18px;border:0;border-radius:6px;background:#1c2430;color:#fff;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+#status{margin:16px 0;min-height:1.5em}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
+figure{margin:0;background:#fff;border:1px solid #d9dde3;border-radius:8px;padding:10px;overflow-wrap:anywhere}
+figure img{width:100%;display:block;margin-bottom:8px}
+</style>
+</head>
+<body>
+<h1>Red to orange highlights</h1>
+<div>Works offline. Files stay on this computer and the originals are not changed.</div>
+<label id="drop">Drop a .docx or PNG/JPG screenshots here, or choose files<br><br>
+<input type="file" id="files" multiple accept=".docx,.png,.jpg,.jpeg"></label>
+<div class="row">
+<label>Orange <input type="color" id="orange" value="#ffa500"></label>
+<label><input type="checkbox" id="exact"> Only change this red</label>
+<input type="color" id="red" value="#ff0000" aria-label="Exact red">
+<button id="save" disabled>Save result</button>
+</div>
+<div id="status" role="status"></div>
+<div id="list"></div>
+<script>
+const $ = id => document.getElementById(id);
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+let input = [], jobs = [], run = 0;
+
+/* ---------- zip (docx) ---------- */
+const T = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
+function crc(b) { let c = ~0; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return ~c >>> 0; }
+function unzip(b) {
+  const v = new DataView(b.buffer, b.byteOffset, b.length);
+  let e = b.length - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw Error('not a readable .docx (it may be password protected)');
+  const out = [];
+  for (let n = v.getUint16(e + 10, true), p = v.getUint32(e + 16, true); n--;) {
+    const u16 = o => v.getUint16(p + o, true), u32 = o => v.getUint32(p + o, true);
+    const nl = u16(28), lo = u32(42);
+    const s = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true);
+    const raw = b.slice(p + 46, p + 46 + nl);
+    out.push({ raw, name: new TextDecoder().decode(raw), flag: u16(8) & ~8, method: u16(10), time: u32(12), crc: u32(16), size: u32(24), data: b.subarray(s, s + u32(20)) });
+    p += 46 + nl + u16(30) + u16(32);
+  }
+  return out;
+}
+async function inflate(f) {
+  if (f.method === 0) return f.data;
+  if (f.method !== 8) throw Error('unsupported compression in the .docx');
+  const s = new Blob([f.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+const stored = (f, data) => ({ ...f, method: 0, crc: crc(data), size: data.length, data });
+function zip(files) {
+  const parts = [], dir = []; let off = 0, dl = 0;
+  for (const f of files) {
+    const mk = c => {
+      const d = new DataView(new ArrayBuffer(c ? 46 : 30)), o = c ? 2 : 0;
+      d.setUint32(0, c ? 0x02014b50 : 0x04034b50, true);
+      if (c) d.setUint16(4, 20, true);
+      d.setUint16(4 + o, 20, true); d.setUint16(6 + o, f.flag, true); d.setUint16(8 + o, f.method, true);
+      d.setUint32(10 + o, f.time, true); d.setUint32(14 + o, f.crc, true); d.setUint32(18 + o, f.data.length, true);
+      d.setUint32(22 + o, f.size, true); d.setUint16(26 + o, f.raw.length, true);
+      if (c) d.setUint32(42, off, true);
+      return d.buffer;
+    };
+    dir.push(mk(true), f.raw); dl += 46 + f.raw.length;
+    parts.push(mk(false), f.raw, f.data); off += 30 + f.raw.length + f.data.length;
+  }
+  const d = new DataView(new ArrayBuffer(22));
+  d.setUint32(0, 0x06054b50, true); d.setUint16(8, files.length, true); d.setUint16(10, files.length, true);
+  d.setUint32(12, dl, true); d.setUint32(16, off, true);
+  return new Blob([...parts, ...dir, d.buffer]);
+}
+
+/* ---------- recolour ---------- */
+function recolour(px, w, h, orange, red, jpg) {
+  const n = w * h, core = new Uint8Array(n), tol = jpg ? 0.35 : 0.2, count = new Map();
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    const r = px[4 * i], g = px[4 * i + 1], b = px[4 * i + 2], c = r - Math.min(g, b);
+    const hit = red ? Math.max(Math.abs(r - red[0]), Math.abs(g - red[1]), Math.abs(b - red[2])) <= 30
+      : r > 200 && r >= g && r >= b && c > 0.8 * r && Math.abs(g - b) <= 0.2 * c;
+    if (hit) { core[i] = 1; any = true; const k = r << 16 | g << 8 | b; count.set(k, (count.get(k) || 0) + 1); }
+  }
+  if (!any) return false;
+  if (!red) { let best = 0; for (const [k, v] of count) if (v > best) { best = v; red = [k >> 16, k >> 8 & 255, k & 255]; } }
+  // widen the mask so soft edges beside the highlight are blended too
+  const R = jpg ? 4 : 2, near = new Uint8Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (core[y * w + x]) {
+    const i = y * w + x;
+    if (x && x < w - 1 && y && y < h - 1 && core[i - 1] && core[i + 1] && core[i - w] && core[i + w]) { near[i] = 1; continue; }
+    for (let yy = Math.max(0, y - R); yy <= Math.min(h - 1, y + R); yy++) near.fill(1, yy * w + Math.max(0, x - R), yy * w + Math.min(w, x + R + 1));
+  }
+  const full = Math.max(1, red[0] - Math.min(red[1], red[2])), d = orange.map((o, k) => o - red[k]);
+  for (let i = 0; i < n; i++) if (near[i]) {
+    const p = 4 * i, r = px[p], g = px[p + 1], b = px[p + 2], c = r - Math.min(g, b);
+    if (!core[i] && !(r >= g && r >= b && c > 0.05 * r && Math.abs(g - b) <= tol * c + (jpg ? 8 : 1))) continue;
+    const a = Math.min(1, c / full); // how much of this pixel is highlight
+    for (let k = 0; k < 3; k++) px[p + k] = px[p + k] + a * d[k];
+  }
+  return true;
+}
+async function doImage(bytes, name, orange, red) {
+  const jpg = /\.jpe?g$/i.test(name), type = jpg ? 'image/jpeg' : 'image/png';
+  const bmp = await createImageBitmap(new Blob([bytes], { type }), { colorSpaceConversion: 'none' });
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(bmp, 0, 0);
+  const im = x.getImageData(0, 0, c.width, c.height);
+  if (!recolour(im.data, c.width, c.height, orange, red, jpg)) return null;
+  x.putImageData(im, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, type, 0.95));
+  return new Uint8Array(await blob.arrayBuffer());
+}
+function fixShapes(xml, orange, red) {
+  const reds = 'FF0000|EE0000' + (red ? '|' + red : '');
+  xml = xml.replace(/<a:ln\b[^>]*?(?<!\/)>[\s\S]*?<\/a:ln>/g, m => m.replace(new RegExp(`(srgbClr val=")(?:${reds})"`, 'gi'), `$1${orange}"`));
+  return xml.replace(new RegExp(`strokecolor="(?:red|#(?:${reds}))[^"]*"`, 'gi'), `strokecolor="#${orange}"`);
+}
+
+/* ---------- page ---------- */
+function card(name, bytes, job) {
+  const f = document.createElement('figure'), i = new Image(), l = document.createElement('label'), c = document.createElement('input');
+  i.src = URL.createObjectURL(new Blob([bytes])); i.alt = 'Recoloured ' + name;
+  c.type = 'checkbox'; c.onchange = () => job.keep.has(name) ? job.keep.delete(name) : job.keep.add(name);
+  l.append(c, ' Keep original: ' + name); f.append(i, l); $('list').append(f);
+}
+async function process() {
+  if (!input.length) return;
+  const id = ++run, orange = $('orange').value, red = $('exact').checked ? $('red').value : null;
+  jobs = []; $('save').disabled = true;
+  document.querySelectorAll('#list img').forEach(i => URL.revokeObjectURL(i.src)); $('list').textContent = '';
+  let total = 0, done = 0; const errs = [], mine = [];
+  for (const file of input) try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const job = { name: file.name, bytes, fresh: new Map(), keep: new Set() };
+    const isDoc = /\.docx$/i.test(file.name);
+    if (!isDoc && !/\.(png|jpe?g)$/i.test(file.name)) throw Error('only .docx, PNG and JPG are supported');
+    const imgs = isDoc ? (job.zip = unzip(bytes)).filter(f => /^word\/media\/.*\.(png|jpe?g)$/i.test(f.name)) : [{ name: file.name }];
+    for (const f of imgs) {
+      total++;
+      const out = await doImage(isDoc ? await inflate(f) : bytes, f.name, hex(orange), red && hex(red));
+      if (id !== run) return;
+      if (out) { done++; job.fresh.set(f.name, out); card(f.name, out, job); }
+      $('status').textContent = `Working: ${total} images checked`;
+    }
+    if (isDoc) {
+      const x = job.zip.find(f => f.name === 'word/document.xml');
+      if (!x) throw Error('not a Word document');
+      const s = fixShapes(new TextDecoder().decode(await inflate(x)), orange.slice(1).toUpperCase(), red && red.slice(1));
+      job.xml = new TextEncoder().encode(s);
+    }
+    mine.push(job);
+  } catch (e) { errs.push(`${file.name}: ${e.message}`); }
+  if (id !== run) return;
+  jobs = mine;
+  $('status').textContent = `${done} of ${total} images recoloured. ` + (done ? 'Tick any image that should keep its original colours, then save.' : '') + (errs.length ? ' Problem with ' + errs.join('; ') : '');
+  $('save').disabled = !jobs.length;
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+$('save').onclick = () => {
+  const pick = (j, n) => !j.keep.has(n) && j.fresh.get(n);
+  for (const j of jobs.filter(j => j.zip)) {
+    const files = j.zip.map(f => f.name === 'word/document.xml' ? stored(f, j.xml) : pick(j, f.name) ? stored(f, pick(j, f.name)) : f);
+    download(zip(files), j.name.replace(/\.docx$/i, '_orange.docx'));
+  }
+  const im = jobs.filter(j => !j.zip);
+  if (im.length === 1) download(new Blob([pick(im[0], im[0].name) || im[0].bytes]), im[0].name.replace(/(\.\w+)$/, '_orange$1'));
+  else if (im.length) download(zip(im.map(j => stored({ raw: new TextEncoder().encode(j.name), flag: 0x800, time: 0x00210000 }, pick(j, j.name) || j.bytes))), 'screenshots_orange.zip');
+};
+$('files').onchange = e => { input = [...e.target.files]; process(); };
+for (const k of ['orange', 'red', 'exact']) $(k).onchange = process;
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+addEventListener('dragleave', () => $('drop').classList.remove('over'));
+addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); input = [...e.dataTransfer.files]; process(); });
+</script>
+</body>
+</html>
